@@ -55,6 +55,8 @@
 "截图" = "Screenshots";
 "全景" = "Panoramas";
 "动图" = "GIFs";
+"图片" = "Photo";
+"实况" = "Live";
 "未知日期" = "Unknown Date";
 "全部照片" = "All Photos";
 "Keychain 操作失败（%@）" = "Keychain operation failed (%@)";
@@ -104,6 +106,11 @@
 "已切换为「%@」" = "Switched to “%@”";
 "正在统计未归类照片，请稍后再试" = "Counting unclassified photos, please try again shortly.";
 "未归类照片" = "Unclassified Photos";
+"待归类" = "Unsorted";
+"待归类照片" = "Unsorted Photos";
+"待归类视频" = "Unsorted Videos";
+"待归类实况" = "Unsorted Live Photos";
+"正在统计待归类照片，请稍后再试" = "Counting unsorted items, please try again shortly.";
 "这个相簿里没有可整理的照片" = "There are no photos to clean up in this album.";
 "已放弃上一批未执行的决策" = "Discarded the pending decisions from the last batch.";
 "已保留本批进度，下次可继续" = "Batch progress saved. You can continue next time.";
@@ -426,6 +433,10 @@
 "已永久删除保险箱副本，系统『最近删除』不受影响" = "Vault copies permanently deleted. Recently Deleted is unaffected.";
 "只删除 App 内的副本与清单，不触碰系统相簿。原件已在入库时移入系统『最近删除』。" = "Only the copies and index inside the app are deleted; your library is untouched. Originals already moved to Recently Deleted when they were stored.";
 "全选" = "Select All";
+"更多" = "More";
+"展示模式" = "View Mode";
+"照片墙" = "Photo Wall";
+"时间线" = "Timeline";
 "取消选择" = "Deselect All";
 "锁上并退出" = "Lock & Exit";
 "有 %@ 件原件仍在系统相簿" = "%@ originals are still in your library";

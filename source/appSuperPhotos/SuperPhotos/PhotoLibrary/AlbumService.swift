@@ -48,6 +48,31 @@ struct AlbumItem: Identifiable, Equatable, Sendable {
     var coverLocalID: String? = nil
 }
 
+/// 「待归类」入口的媒体范围；`.all` 为三类合计。
+enum UncategorizedKind: String, Sendable {
+    case all
+    case photo
+    case video
+    case livePhoto
+}
+
+/// 一次差集扫描得到的四类计数；静态图（含截图/全景/动图）都归入 `.photo`。
+struct UncategorizedKindCounts: Equatable, Sendable {
+    var all = 0
+    var photo = 0
+    var video = 0
+    var livePhoto = 0
+
+    func count(for kind: UncategorizedKind) -> Int {
+        switch kind {
+        case .all: all
+        case .photo: photo
+        case .video: video
+        case .livePhoto: livePhoto
+        }
+    }
+}
+
 enum AlbumEditError: LocalizedError {
     case albumMissing
     case assetsMissing
@@ -71,10 +96,10 @@ final class AlbumService {
     private(set) var userAlbums: [AlbumItem] = []
     private(set) var isLoading = false
 
-    /// 不在任何「用户自建相簿」里的可见照片数。
+    /// 不在任何「用户自建相簿」里的可见资产，按媒体类型分别计数。
     /// 系统智能相簿与「最近项目」不算归类：它们无法被用户移出，
     /// 计入会让结果恒为 0。
-    private(set) var uncategorizedCount = 0
+    private(set) var uncategorizedKindCounts = UncategorizedKindCounts()
     /// 首次计算完成前为 true，弹窗显示「计算中…」而不是 0。
     private(set) var isCountingUncategorized = false
     /// 已归入任一用户相簿的资产；未归类取图时直接跳过。
@@ -94,7 +119,12 @@ final class AlbumService {
     /// 弹窗展示用：首次计算完成前为 nil（显示「计算中…」），
     /// 之后的刷新期间沿用上一次结果，避免数字闪烁。
     var uncategorizedDisplayCount: Int? {
-        hasCountedUncategorized ? uncategorizedCount : nil
+        hasCountedUncategorized ? uncategorizedKindCounts.all : nil
+    }
+
+    /// 弹窗四类入口的展示计数；首次计算完成前为 nil（显示「计算中…」）。
+    var uncategorizedDisplayCounts: UncategorizedKindCounts? {
+        hasCountedUncategorized ? uncategorizedKindCounts : nil
     }
 
     func load(force: Bool = false) async {
@@ -183,7 +213,7 @@ final class AlbumService {
                 Self.computeUncategorized(excluding: excluded)
             }.value
             classifiedLocalIDs = result.classifiedIDs
-            uncategorizedCount = result.count
+            uncategorizedKindCounts = result.counts
             hasCountedUncategorized = true
         } while needsUncategorizedRecount
         isCountingUncategorized = false
@@ -221,15 +251,27 @@ final class AlbumService {
             }
         }
 
+        // 差集定稿后再按类型分桶，保证四类之和等于合计，不重复计数。
+        var counts = UncategorizedKindCounts()
+        counts.all = remaining.count
+        all.enumerateObjects { asset, _, _ in
+            guard remaining.contains(asset.localIdentifier) else { return }
+            switch MediaKind.from(asset: asset) {
+            case .video: counts.video += 1
+            case .livePhoto: counts.livePhoto += 1
+            default: counts.photo += 1
+            }
+        }
+
         return UncategorizedResult(
             classifiedIDs: classified,
-            count: remaining.count
+            counts: counts
         )
     }
 
     private struct UncategorizedResult: Sendable {
         let classifiedIDs: Set<String>
-        let count: Int
+        let counts: UncategorizedKindCounts
     }
 
     /// 把照片加入用户相簿（不复制、不删除，只建立归属）。

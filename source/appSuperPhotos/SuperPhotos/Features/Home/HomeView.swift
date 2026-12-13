@@ -133,7 +133,7 @@ struct HomeView: View {
             .sheet(isPresented: $isAlbumPickerPresented) {
                 TaskAlbumPickerView(
                     allPhotoCount: albumService.allPhotoCount,
-                    uncategorizedCount: albumService.uncategorizedDisplayCount,
+                    uncategorizedCounts: albumService.uncategorizedDisplayCounts,
                     albums: albumService.userAlbums,
                     onSelect: { selection in
                         isAlbumPickerPresented = false
@@ -959,14 +959,19 @@ struct HomeView: View {
             albumID = nil
             title = "全部照片".localized
 
-        case .uncategorized:
-            // 首次差集还在后台跑：不拿空集合去建任务，避免把「全部照片」当成未归类。
-            guard albumService.uncategorizedDisplayCount != nil else {
-                toastMessage = ToastMessage(text: "正在统计未归类照片，请稍后再试".localized, kind: .info)
+        case .uncategorized(let kind):
+            // 首次差集还在后台跑：不拿空集合去建任务，避免把「全部照片」当成待归类。
+            guard albumService.uncategorizedDisplayCounts != nil else {
+                toastMessage = ToastMessage(text: "正在统计待归类照片，请稍后再试".localized, kind: .info)
                 return
             }
             albumID = nil
-            title = "未归类照片".localized
+            switch kind {
+            case .all: title = "待归类".localized
+            case .photo: title = "待归类照片".localized
+            case .video: title = "待归类视频".localized
+            case .livePhoto: title = "待归类实况".localized
+            }
 
         case .album(let album):
             albumID = album.id
@@ -979,9 +984,10 @@ struct HomeView: View {
         let snoozedIDs = snooze.activeIDs
         let limit = batchLimit + snoozedIDs.count
         switch selection {
-        case .uncategorized:
+        case .uncategorized(let kind):
             rawItems = library.uncategorizedTaskItems(
                 skipping: albumService.classifiedLocalIDs,
+                kind: kind,
                 limit: limit
             )
         case .all, .album(_):

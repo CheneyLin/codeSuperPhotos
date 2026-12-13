@@ -95,9 +95,14 @@ final class LibraryService {
         return fetched
     }
 
-    /// 未归类任务快照：照常按创建时间倒序取前 `limit` 张，
-    /// 跳过任一用户相簿里的资产（集合由 `AlbumService` 在后台算好）。
-    func uncategorizedTaskItems(skipping classifiedIDs: Set<String>, limit: Int) -> [PhotoItem] {
+    /// 待归类任务快照：照常按创建时间倒序取前 `limit` 张，
+    /// 跳过任一用户相簿里的资产（集合由 `AlbumService` 在后台算好），
+    /// 并可按媒体类型收窄到静态图 / 视频 / 实况。
+    func uncategorizedTaskItems(
+        skipping classifiedIDs: Set<String>,
+        kind: UncategorizedKind,
+        limit: Int
+    ) -> [PhotoItem] {
         guard accessState.canBrowse, limit > 0 else { return [] }
 
         let result = fetchResult(for: .all)
@@ -112,9 +117,20 @@ final class LibraryService {
             }
             let id = asset.localIdentifier
             guard !classifiedIDs.contains(id), !excluded.contains(id) else { return }
-            fetched.append(PhotoItem(asset: asset))
+            let item = PhotoItem(asset: asset)
+            guard Self.matches(kind: kind, item: item) else { return }
+            fetched.append(item)
         }
         return fetched
+    }
+
+    private static func matches(kind: UncategorizedKind, item: PhotoItem) -> Bool {
+        switch kind {
+        case .all: true
+        case .photo: item.kind.isStillImage
+        case .video: item.kind == .video
+        case .livePhoto: item.kind == .livePhoto
+        }
     }
 
     /// 按给定顺序还原资产；系统里已不存在的资产会被跳过。

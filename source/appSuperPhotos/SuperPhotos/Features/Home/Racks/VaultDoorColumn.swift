@@ -105,14 +105,22 @@ struct VaultDoorColumn: View {
 
         // 命中区从屏幕左边缘（全局 x = 0）铺到左栏右边缘（全局 x = columnMinX + 栏宽）。
         // 左边界换算成局部坐标是 −columnMinX，宽度因此是 columnMinX + 栏宽。
-        let hitMinX = -columnMinX
-        let hitWidth = columnMinX + proxy.size.width
-        let hitHeight = min(iconSize, proxy.size.height)
+        //
+        // 某些布局时机（父视图平移 / 缩放、抽屉过渡、初始布局未稳定）columnMinX 可能为负，
+        // 使 hitWidth 变成负数；SwiftUI 对负数或 NaN 的 frame 尺寸会报
+        // "Invalid frame dimension (negative or non-finite)"。这里统一夹到合法范围：
+        // 非有限值回退为 0，负值取 0（命中区退化为不可点，视觉层不受影响）。
+        let hitMinX = columnMinX.isFinite ? -columnMinX : 0
+        let rawHitWidth = columnMinX + proxy.size.width
+        let hitWidth = rawHitWidth.isFinite ? max(0, rawHitWidth) : 0
+        let rawHitHeight = min(iconSize, proxy.size.height)
+        let hitHeight = rawHitHeight.isFinite ? max(0, rawHitHeight) : 0
+        let hitCenterX = hitMinX + hitWidth / 2
 
         return HitGeometry(
             iconSize: iconSize,
-            iconCenterX: iconCenterX,
-            hitCenterX: hitMinX + hitWidth / 2,
+            iconCenterX: iconCenterX.isFinite ? iconCenterX : proxy.size.width / 2,
+            hitCenterX: hitCenterX.isFinite ? hitCenterX : proxy.size.width / 2,
             hitWidth: hitWidth,
             hitHeight: hitHeight
         )

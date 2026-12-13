@@ -60,7 +60,12 @@ final class VaultRecord {
 
     var displayDateText: String {
         guard let capturedAt else { return "未知日期".localized }
-        return Self.dateFormatter.string(from: capturedAt)
+        return Self.dateTitle(for: capturedAt)
+    }
+
+    /// 时间线分组标题用同一套日期格式，跟随当前语言。
+    static func dateTitle(for date: Date) -> String {
+        dateFormatter.string(from: date)
     }
 
     private static let dateFormatter: DateFormatter = {

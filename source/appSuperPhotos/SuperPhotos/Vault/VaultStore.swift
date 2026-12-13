@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import Foundation
 import ImageIO
@@ -111,17 +112,44 @@ final class VaultStore {
         VaultLockPolicy.status()
     }
 
+    /// 缩略图按尺寸分档缓存：网格用 S 档，时间线按实际尺寸铺满用 L 档，
+    /// 避免两处共用同一个 key 导致小图被放大拉伸。
+    private func thumbnailCacheKey(for id: UUID, maxPixel: CGFloat) -> NSString {
+        let bucket = maxPixel > 600 ? "L" : "S"
+        return "\(id.uuidString)@\(bucket)" as NSString
+    }
+
+    private func removeCachedThumbnails(for id: UUID) {
+        thumbnailCache.removeObject(forKey: thumbnailCacheKey(for: id, maxPixel: 240))
+        thumbnailCache.removeObject(forKey: thumbnailCacheKey(for: id, maxPixel: 1200))
+    }
+
     /// 普通文件直接解码；旧版加密文件先解密到临时文件再解码。
     func thumbnailAsync(for record: VaultRecord, maxPixel: CGFloat = 240) async -> UIImage? {
-        let key = record.id.uuidString as NSString
+        let key = thumbnailCacheKey(for: record.id, maxPixel: maxPixel)
         if let cached = thumbnailCache.object(forKey: key) { return cached }
 
         guard let media = try? await prepareMedia(for: record) else { return nil }
         defer { if media.isTemporary { media.cleanup() } }
 
-        guard let image = await Task.detached(priority: .utility, operation: {
-            Self.makeThumbnail(url: media.imageURL, maxPixel: maxPixel)
-        }).value else { return nil }
+        // 视频文件 ImageIO 解不出帧，改从本地副本取中间帧；旧版密文走解密后的临时文件。
+        let isVideo = record.mediaKind == .video
+        let sourceURL = media.imageURL
+        let videoDuration: CMTime? = isVideo
+            ? (try? await AVAsset(url: sourceURL).load(.duration))
+            : nil
+        let image = await Task.detached(priority: .utility) { () -> UIImage? in
+            if isVideo {
+                Self.makeVideoThumbnail(
+                    url: sourceURL,
+                    duration: videoDuration,
+                    maxPixel: maxPixel
+                )
+            } else {
+                Self.makeThumbnail(url: sourceURL, maxPixel: maxPixel)
+            }
+        }.value
+        guard let image else { return nil }
 
         let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
         thumbnailCache.setObject(image, forKey: key, cost: cost)
@@ -441,7 +469,7 @@ final class VaultStore {
                 removeFiles(for: record)
                 context.delete(record)
                 try? context.save()
-                thumbnailCache.removeObject(forKey: record.id.uuidString as NSString)
+                removeCachedThumbnails(for: record.id)
                 deletedIDs.append(record.id)
                 summary.restored += 1
             } catch {
@@ -474,7 +502,7 @@ final class VaultStore {
         var deletedIDs: [UUID] = []
         for record in records where ids.contains(record.id) {
             removeFiles(for: record)
-            thumbnailCache.removeObject(forKey: record.id.uuidString as NSString)
+            removeCachedThumbnails(for: record.id)
             context.delete(record)
             deletedIDs.append(record.id)
         }
@@ -600,7 +628,7 @@ final class VaultStore {
         guard !targets.isEmpty else { return }
         for record in targets {
             removeFiles(for: record)
-            thumbnailCache.removeObject(forKey: record.id.uuidString as NSString)
+            removeCachedThumbnails(for: record.id)
             context.delete(record)
         }
         try? context.save()
@@ -623,7 +651,7 @@ final class VaultStore {
         let ids = Set(copiedRecords.map(\.id))
         for record in copiedRecords {
             removeFiles(for: record)
-            thumbnailCache.removeObject(forKey: record.id.uuidString as NSString)
+            removeCachedThumbnails(for: record.id)
             context.delete(record)
         }
         try? context.save()
@@ -668,6 +696,34 @@ final class VaultStore {
             return nil
         }
         return UIImage(cgImage: image)
+    }
+
+    /// 视频没有可解码的静态帧，从本地副本取中间帧；失败时回退首帧。
+    nonisolated private static func makeVideoThumbnail(
+        url: URL,
+        duration: CMTime?,
+        maxPixel: CGFloat
+    ) -> UIImage? {
+        let asset = AVAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixel, height: maxPixel)
+        // 容忍半帧误差，避免为精确到某一帧解码过长片段，但仍落在中间帧附近。
+        let tolerance = CMTime(value: 1, timescale: 30)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
+
+        let middle: CMTime
+        if let duration, duration.isValid, duration.seconds.isFinite, duration.seconds > 0 {
+            middle = CMTimeMultiplyByFloat64(duration, multiplier: 0.5)
+        } else {
+            middle = .zero
+        }
+
+        let cgImage = (try? generator.copyCGImage(at: middle, actualTime: nil))
+            ?? (try? generator.copyCGImage(at: .zero, actualTime: nil))
+        guard let cgImage else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 }
 
