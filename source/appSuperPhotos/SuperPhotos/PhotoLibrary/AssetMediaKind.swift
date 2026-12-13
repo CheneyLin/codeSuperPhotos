@@ -2,7 +2,7 @@ import Photos
 
 extension MediaKind {
     /// 从 PHAsset 归类到界面使用的 6 种类型。
-    static func from(asset: PHAsset) -> MediaKind {
+    nonisolated static func from(asset: PHAsset) -> MediaKind {
         guard asset.mediaType == .image else {
             return asset.mediaType == .video ? .video : .photo
         }

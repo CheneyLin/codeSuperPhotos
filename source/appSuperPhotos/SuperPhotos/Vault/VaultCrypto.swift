@@ -24,8 +24,8 @@ enum VaultCrypto {
     private static let keychainService = "com.gpwzw.appSuperPhotos.vault"
     private static let keychainAccount = "content.key"
 
-    private static let magic = Data([0x53, 0x50, 0x56, 0x31]) // "SPV1"
-    private static let chunkSize = 4 * 1024 * 1024
+    nonisolated private static let magic = Data([0x53, 0x50, 0x56, 0x31]) // "SPV1"
+    nonisolated private static let chunkSize = 4 * 1024 * 1024
 
     /// 按文件头识别旧版本加密文件。
     static func isEncryptedFile(at url: URL) -> Bool {
@@ -47,7 +47,7 @@ enum VaultCrypto {
     // MARK: - 文件解密
 
     /// 解密到指定目标文件；失败时删除半成品，不留下可被误读的部分明文。
-    static func decryptFile(at url: URL, to destination: URL, key: SymmetricKey) throws {
+    nonisolated static func decryptFile(at url: URL, to destination: URL, key: SymmetricKey) throws {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw VaultCryptoError.fileMissing
         }
@@ -114,13 +114,13 @@ enum VaultCrypto {
 
     // MARK: - 内部
 
-    private static func aad(index: UInt32) -> Data {
+    nonisolated private static func aad(index: UInt32) -> Data {
         var data = magic
         data.append(contentsOf: bigEndianBytes(index))
         return data
     }
 
-    private static func bigEndianBytes(_ value: UInt32) -> [UInt8] {
+    nonisolated private static func bigEndianBytes(_ value: UInt32) -> [UInt8] {
         var value = value.bigEndian
         return withUnsafeBytes(of: &value) { Array($0) }
     }

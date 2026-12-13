@@ -88,7 +88,7 @@ struct LCDNotice: Identifiable, Equatable {
 }
 
 /// 液晶屏的可见矩形：扣掉物料上下透明留白，只让屏面本身接收点击。
-private struct VisibleScreenShape: Shape {
+private nonisolated struct VisibleScreenShape: Shape {
     let topRatio: CGFloat
     let bottomRatio: CGFloat
 

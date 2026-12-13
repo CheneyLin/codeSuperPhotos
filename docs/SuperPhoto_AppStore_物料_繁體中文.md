@@ -223,6 +223,17 @@ photo organizer,clean up,private vault,encrypted album,photo filing,photo manage
 
 用於「What's New」欄位，字元上限 4000。
 
+### 27.1.1 更新文案
+
+- **简体中文**：
+  · 优化私密保险箱浏览界面 · 修复已知问题
+- **繁體中文**：
+  · 最佳化私密保險箱瀏覽介面 · 修復已知問題
+- **English**：
+  · Improved the private vault browsing interface · Fixed known issues
+
+### 通用版本更新文案（备用）
+
 - **简体中文**：
   · 相册批量整理：先入队、任务结束统一处理，清理更安全 · 私密保险箱双盘密码与本地保护 · VIP 可选 iCloud 同步（默认关闭） · 滚轮设定目标相簿，右滑即归档 · 修复已知问题
 - **繁體中文**：

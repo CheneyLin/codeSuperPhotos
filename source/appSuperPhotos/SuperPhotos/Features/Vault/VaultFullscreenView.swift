@@ -590,7 +590,9 @@ private struct VaultVideoPlayerContainer: UIViewControllerRepresentable {
 // MARK: - 解码
 
 enum VaultMediaDecoder {
-    static func image(url: URL, maxPixel: CGFloat) -> UIImage? {
+    // 纯解码（CGImageSource + UIImage(cgImage:)），不触碰任何 actor 状态；
+    // 显式 nonisolated 才能在 Task.detached 中跨 actor 调用（Swift 6 严格并发）。
+    nonisolated static func image(url: URL, maxPixel: CGFloat) -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

@@ -251,7 +251,7 @@ final class StatisticsService {
 // MARK: - 采样并发状态
 
 /// PhotoKit 回调来自任意队列，用锁保护累计值。
-private final class SampleState: @unchecked Sendable {
+private nonisolated final class SampleState: @unchecked Sendable {
     private let lock = NSLock()
     private let assetIDs: [String]
     private let totalResources: Int
@@ -288,7 +288,7 @@ private final class SampleState: @unchecked Sendable {
     }
 }
 
-private final class ByteCounter: @unchecked Sendable {
+private nonisolated final class ByteCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var total: Int64 = 0
 

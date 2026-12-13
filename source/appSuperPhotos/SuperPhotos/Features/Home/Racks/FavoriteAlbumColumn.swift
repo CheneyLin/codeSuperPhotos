@@ -32,7 +32,8 @@ struct FavoriteAlbumColumn: View {
 
     /// 与形态无关的几何常量集中在这里；形态相关的数值一律来自 `config`。
     private enum Layout {
-        /// 渲染窗口 = 可见行数的一半 + 1.2 行余量，给拖拽过程留缓冲。
+        /// 无障碍焦点的可见范围 = 可见行数的一半 + 1.2 行余量。
+        /// 只用于隐藏屏幕外行的 VoiceOver 焦点，不再控制渲染（全部行常驻）。
         static let renderRangeExtra: CGFloat = 1.2
         /// 图标宽度安全上限（占栏宽比例）：只防溢出，正常配置不会触发。
         static let maxIconWidthRatio: CGFloat = 0.90
@@ -62,6 +63,7 @@ struct FavoriteAlbumColumn: View {
     /// 转屏只改变每行的 pt 高度，`wheelPosition` 仍以「行」为单位，不需要重置。
     private var visibleRows: CGFloat { CGFloat(max(1, config.rows)) }
 
+    /// 无障碍焦点的可见行范围；渲染本身不再按窗口裁剪，全部行常驻。
     private var renderRange: CGFloat { visibleRows / 2 + Layout.renderRangeExtra }
 
     /// 行高严格等于容器高度 / 可见行数。
@@ -130,24 +132,25 @@ struct FavoriteAlbumColumn: View {
             ZStack {
                 // 非循环：每一本相簿只渲染一次，滚轮位置钳制在 [0, count-1]，
                 // 滑到首尾即停，不会重复、不会跳位。
+                // 相簿数量少，全部行常驻渲染、封面缩略图一次性全量加载并留在内存。
+                // 不做渲染窗口复用：滚动只改变位移，行不会被回收重建，
+                // 避免来回滑动时反复触发图片加载 / 闪占位。
                 ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
                     let delta = CGFloat(index) - wheelPosition
-                    // 只渲染窗口内的行，远处行直接跳过。
-                    if abs(delta) < renderRange {
-                        row(album, rowHeight: rh)
-                            .frame(width: proxy.size.width, height: rh)
-                            // 纯上下滚动：只按行距做纵向位移，没有横向弧线，
-                            // 也没有 3D 透视 / 逐行缩放 / 逐行透明度。
-                            .offset(y: delta * rh)
-                            .zIndex(1000 - Double(abs(delta)))
-                            .accessibilityHidden(abs(delta) > renderRange - 0.4)
-                            .accessibilityLabel("%@，%@ 张".localized(album.title, album.count))
-                            .accessibilityHint(album.id == selectedAlbumID ? "当前收藏夹".localized : "点按设为当前收藏夹".localized)
-                            .accessibilityAddTraits(album.id == selectedAlbumID ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityAction {
-                                settle(to: index)
-                            }
-                    }
+                    row(album, rowHeight: rh)
+                        .frame(width: proxy.size.width, height: rh)
+                        // 纯上下滚动：只按行距做纵向位移，没有横向弧线，
+                        // 也没有 3D 透视 / 逐行缩放 / 逐行透明度。
+                        .offset(y: delta * rh)
+                        .zIndex(1000 - Double(abs(delta)))
+                        // 窗口外的行仍在视图树里，只是对 VoiceOver 隐藏，避免读到屏幕外的相簿。
+                        .accessibilityHidden(abs(delta) > renderRange - 0.4)
+                        .accessibilityLabel("%@，%@ 张".localized(album.title, album.count))
+                        .accessibilityHint(album.id == selectedAlbumID ? "当前收藏夹".localized : "点按设为当前收藏夹".localized)
+                        .accessibilityAddTraits(album.id == selectedAlbumID ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction {
+                            settle(to: index)
+                        }
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)

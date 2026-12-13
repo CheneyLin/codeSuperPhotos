@@ -30,8 +30,12 @@ struct DeleteOutcome: Sendable, Equatable {
 /// 删除写入：一次 performChanges 只弹一次系统确认。
 /// 整批提交（不分批），单张资产缺失会被提前剔除，不会拖垮整批。
 enum DeleteService {
+    // performChanges 的变更闭包由 PhotoKit 在 com.apple.PHPhotoLibrary.changes 队列执行。
+    // 必须 nonisolated，否则 Swift 6 默认 MainActor 隔离会在闭包里插入 executor 检查，
+    // 后台队列执行时触发 _swift_task_checkIsolatedSwift 崩溃（EXC_BREAKPOINT）。
+    // 本方法只用 PHAsset / PHPhotoLibrary 系统 API，不触碰任何 main actor 状态。
     @discardableResult
-    static func delete(localIDs: [String]) async throws -> DeleteOutcome {
+    nonisolated static func delete(localIDs: [String]) async throws -> DeleteOutcome {
         var seen = Set<String>()
         let uniqueIDs = localIDs.filter { seen.insert($0).inserted }
         guard !uniqueIDs.isEmpty else { throw PhotoLibraryError.emptySelection }
@@ -66,7 +70,7 @@ enum DeleteService {
     /// 识别系统确认框里的“取消”。
     /// PhotoKit 在用户取消时以 PHPhotosError.userCancelled 抛出；不同系统版本也可能
     /// 以 NSError 或底层错误抛出，因此逐层判断。
-    static func isUserCancelled(_ error: Error) -> Bool {
+    nonisolated static func isUserCancelled(_ error: Error) -> Bool {
         if let photosError = error as? PHPhotosError,
            photosError.code == .userCancelled {
             return true

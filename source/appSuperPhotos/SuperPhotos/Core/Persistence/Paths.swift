@@ -48,7 +48,7 @@ enum Paths {
     }
 
     /// 写入后设置文件保护并排除 iCloud 备份。
-    static func applyVaultFileAttributes(to url: URL) {
+    nonisolated static func applyVaultFileAttributes(to url: URL) {
         try? FileManager.default.setAttributes(
             [.protectionKey: FileProtectionType.complete],
             ofItemAtPath: url.path
